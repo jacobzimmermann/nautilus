@@ -438,7 +438,7 @@ nautilus_application_open_location (NautilusApplication *self,
         sel_list = g_list_prepend (sel_list, nautilus_file_get (selection));
     }
 
-    nautilus_application_open_location_full (self, location, NAUTILUS_OPEN_FLAG_REUSE_EXISTING,
+    nautilus_application_open_location_full (self, location, NAUTILUS_OPEN_FLAG_NEW_WINDOW,
                                              sel_list, startup_id);
 }
 
