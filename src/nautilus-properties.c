@@ -571,7 +571,7 @@ update_properties_widget_icon (NautilusPropertiesWidget *self)
     }
     else
     {
-        g_autoptr (GFile) location = nautilus_file_get_location (self->files->data);
+        g_autoptr (GFile) location = nautilus_file_get_activation_location (self->files->data);
 
         nautilus_image_set_source (NAUTILUS_IMAGE (self->icon_image), location);
     }
@@ -2542,7 +2542,13 @@ setup_open_in_disks (NautilusPropertiesWidget *self)
 
         if (mount_entry != NULL)
         {
-            self->device_identifier = g_strdup (g_unix_mount_entry_get_device_path (mount_entry));
+            const char *device_path = g_unix_mount_entry_get_device_path (mount_entry);
+
+            /* Disks can only open block devices */
+            if (g_str_has_prefix (device_path, "/dev/"))
+            {
+                self->device_identifier = g_strdup (device_path);
+            }
         }
     }
 
@@ -3531,8 +3537,8 @@ setup_permissions_page (NautilusPropertiesWidget *self)
         {
             g_autofree gchar *prompt_text = NULL;
 
-            prompt_text = g_strdup_printf (_("The permissions of “%s” could not be determined."),
-                                           nautilus_file_get_display_name (get_file (self)));
+            prompt_text = g_markup_printf_escaped (_("The permissions of “%s” could not be determined."),
+                                                   nautilus_file_get_display_name (get_file (self)));
             adw_status_page_set_description (ADW_STATUS_PAGE (self->unknown_permissions_page), prompt_text);
         }
 

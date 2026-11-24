@@ -2,9 +2,7 @@ tests = {
   'test-nautilus-directory-async': {},
   'test-file-operations-create': {},
   'test-files-view': {
-    'suite': ['tracker'],
-    'tracker': true,
-    'is_parallel' : false,
+    'is_parallel': false,
   },
   'test-icon-info': {},
   'test-image': {},
@@ -45,7 +43,7 @@ foreach test_name, extra_args : tests
       'G_TEST_SRCDIR=@0@'.format(meson.current_source_dir())
     ],
     is_parallel: is_parallel,
-    timeout: 480,
+    timeout: 60,
     suite: suite,
   )
 endforeach

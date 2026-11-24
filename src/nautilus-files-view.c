@@ -3708,8 +3708,8 @@ nautilus_files_view_update_status_overlay (NautilusFilesView *self)
                 g_autoptr (GFile) location = nautilus_query_get_location (query);
                 g_autoptr (NautilusFile) file = nautilus_file_get (location);
                 /* Translators: %s is the name of the search location formatted for display */
-                g_autofree gchar *local_description = g_strdup_printf (_("No matches in “%s”"),
-                                                                       nautilus_file_get_display_name (file));
+                g_autofree gchar *local_description = g_markup_printf_escaped (_("No matches in “%s”"),
+                                                                               nautilus_file_get_display_name (file));
 
                 adw_status_page_set_icon_name (status_page, "nautilus-folder-search-symbolic");
                 adw_status_page_set_description (status_page, local_description);
@@ -4394,9 +4394,9 @@ display_pending_files (NautilusFilesView *view)
 
     if (view_had_focus && n_items > 0 && !files_view_has_focus (view))
     {
-        guint restore_pos = (old_cursor_pos <= n_items - 1) ? old_cursor_pos : 0;
+        guint restore_pos = MIN (old_cursor_pos, n_items - 1);
 
-        nautilus_list_base_set_cursor (view->list_base, restore_pos, TRUE, TRUE);
+        nautilus_list_base_set_cursor (view->list_base, restore_pos, !no_selection, FALSE);
         gtk_widget_grab_focus (GTK_WIDGET (view));
     }
 
@@ -5142,7 +5142,7 @@ get_file_paths_or_uris_as_newline_delimited_string (NautilusFileList *selection,
             {
                 g_autofree gchar *activation_uri = nautilus_file_get_activation_uri (file);
 
-                path = g_filename_from_uri (uri, NULL, NULL);
+                path = g_filename_from_uri (activation_uri, NULL, NULL);
             }
 
             if (path != NULL)
@@ -6878,7 +6878,7 @@ action_remove_recent_server (GSimpleAction *action,
 
     for (GList *l = selection; l != NULL; l = l->next)
     {
-        g_autofree char *address = nautilus_file_get_activation_uri (NAUTILUS_FILE (selection->data));
+        g_autofree char *address = nautilus_file_get_activation_uri (NAUTILUS_FILE (l->data));
 
         nautilus_remove_recent_server (address);
     }
@@ -7447,9 +7447,7 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
 
     for (l = selection; l != NULL; l = l->next)
     {
-        NautilusFile *file;
-
-        file = NAUTILUS_FILE (selection->data);
+        NautilusFile *file = NAUTILUS_FILE (l->data);
 
         if (!nautilus_file_opens_in_view (file))
         {
@@ -8578,6 +8576,21 @@ load_directory (NautilusFilesView *self,
 }
 
 static void
+on_model_items_changed (NautilusFilesView *self)
+{
+    if (self->in_destruction || self->loading)
+    {
+        return;
+    }
+
+    if (gtk_widget_get_visible (self->empty_view_page) != nautilus_files_view_is_empty (self))
+    {
+        nautilus_files_view_update_status_overlay (self);
+        nautilus_files_view_update_toolbar_menus (self);
+    }
+}
+
+static void
 finish_loading (NautilusFilesView *self)
 {
     NautilusAttributes attributes;
@@ -9162,6 +9175,9 @@ nautilus_files_view_constructed (GObject *object)
     g_object_bind_property (self->slot, "filter",
                             self->model, "filter",
                             G_BINDING_SYNC_CREATE);
+    g_signal_connect_object (self->model, "items-changed",
+                             G_CALLBACK (on_model_items_changed), self,
+                             G_CONNECT_SWAPPED);
 
     /* GtkSelectionModel::selection-changed only notifies about individual item
      * selection state changes. Changes to the selection set require listening

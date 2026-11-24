@@ -123,7 +123,7 @@ update_labels (NautilusNameCell *self)
 
     gtk_label_set_text (GTK_LABEL (self->path), path_text);
     if (fts_snippet != NULL &&
-        !g_str_equal (gtk_label_get_text (self->snippet), fts_snippet))
+        !g_str_equal (gtk_label_get_label (self->snippet), fts_snippet))
     {
         gtk_label_set_markup (self->snippet, fts_snippet);
     }
@@ -174,7 +174,9 @@ update_icon (NautilusNameCell *self)
 
     if (show_thumbnail)
     {
-        g_autoptr (GFile) location = nautilus_file_get_location (file);
+        /* Use the location of the actual file, e.g. for files in Recent, so
+         * that its thumbnail is found and created for it. */
+        g_autoptr (GFile) location = nautilus_file_get_activation_location (file);
 
         nautilus_image_set_source (NAUTILUS_IMAGE (self->icon), location);
     }
@@ -314,7 +316,7 @@ on_item_is_loading_changed (NautilusNameCell *self)
 static void
 popover_show_cb (NautilusNameCell *self)
 {
-    const char *label = gtk_label_get_label (self->snippet);
+    const char *label = gtk_label_get_text (self->snippet);
 
     gtk_accessible_announce (GTK_ACCESSIBLE (self),
                              label,

@@ -287,7 +287,7 @@ nautilus_window_slot_get_view_id_for_location (NautilusWindowSlot *self,
 {
     g_autoptr (GFile) effective_location = g_object_ref (location);
 
-    if (self->content_view != NULL)
+    if (self->content_view != NULL && g_file_has_uri_scheme (location, SCHEME_SEARCH))
     {
         NautilusQuery *query = nautilus_files_view_get_search_query (self->content_view);
 
@@ -1772,7 +1772,7 @@ nautilus_window_slot_display_view_selection_failure (GtkWindow    *window,
         {
             case G_IO_ERROR_NOT_FOUND:
             {
-                const char *file_path = g_file_get_path (location);
+                const char *file_path = g_file_peek_path (location);
 
                 if (file_path != NULL)
                 {
@@ -1931,8 +1931,6 @@ handle_regular_file_if_needed (NautilusWindowSlot *self,
         g_clear_pointer (&self->pending_selection, nautilus_file_list_free);
         g_clear_object (&self->pending_location);
         self->pending_location = nautilus_file_get_parent_location (file);
-        g_clear_object (&self->pending_file);
-        self->pending_file = g_steal_pointer (&parent_file);
         g_clear_object (&self->pending_file_to_activate);
         if (self->mode == NAUTILUS_MODE_BROWSE && nautilus_mime_file_extracts (file))
         {
@@ -1940,6 +1938,8 @@ handle_regular_file_if_needed (NautilusWindowSlot *self,
         }
 
         self->pending_selection = g_list_prepend (NULL, nautilus_file_ref (file));
+        g_clear_object (&self->pending_file);
+        self->pending_file = g_steal_pointer (&parent_file);
 
         nautilus_file_invalidate_all_attributes (self->pending_file);
         nautilus_file_call_when_ready (self->pending_file,
@@ -2406,7 +2406,7 @@ found_content_type_cb (const char **x_content_types,
         nautilus_window_slot_show_x_content_bar (self, data->mount, (const char * const *) x_content_types);
     }
 
-    self->find_mount_cancellable = NULL;
+    g_clear_object (&self->find_mount_cancellable);
 }
 
 static void
@@ -2436,7 +2436,7 @@ found_mount_cb (GObject      *source_object,
     {
         NautilusWindowSlot *self = NAUTILUS_WINDOW_SLOT (data->slot);
 
-        self->find_mount_cancellable = NULL;
+        g_clear_object (&self->find_mount_cancellable);
     }
 }
 
@@ -2527,7 +2527,7 @@ nautilus_window_slot_update_extra_location_widgets (NautilusWindowSlot *self)
     if (self->find_mount_cancellable != NULL)
     {
         g_cancellable_cancel (self->find_mount_cancellable);
-        self->find_mount_cancellable = NULL;
+        g_clear_object (&self->find_mount_cancellable);
     }
 
     data = g_new (FindMountData, 1);
@@ -2535,7 +2535,7 @@ nautilus_window_slot_update_extra_location_widgets (NautilusWindowSlot *self)
     data->cancellable = g_cancellable_new ();
     data->mount = NULL;
 
-    self->find_mount_cancellable = data->cancellable;
+    self->find_mount_cancellable = g_object_ref (data->cancellable);
     g_file_find_enclosing_mount_async (location,
                                        G_PRIORITY_DEFAULT,
                                        data->cancellable,
